@@ -60,7 +60,7 @@ def gorsel_ciz(istek):
         ingilizce_istek = istek
 
     host = "https://" + "router." + "huggingface.co"
-    API_URL = f"{host}/hf-inference/models/black-forest-labs/FLUX.1-schnell"
+    API_URL = f"{host}/fal-ai/models/black-forest-labs/FLUX.1-schnell"
     headers = {"Authorization": f"Bearer {HF_TOKEN}"}
 
     try:
