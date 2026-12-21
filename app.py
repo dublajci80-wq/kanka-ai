@@ -59,14 +59,8 @@ def gorsel_ciz(istek):
     except Exception:
         ingilizce_istek = istek
 
-    parcalar = [
-        "https://huggingface.co",
-        "hf-inference",
-        "models",
-        "black-forest-labs",
-        "FLUX.1-schnell"
-    ]
-    API_URL = "/".join(parcalar)
+    host = "https://" + "router." + "huggingface.co"
+    API_URL = f"{host}/hf-inference/models/black-forest-labs/FLUX.1-schnell"
     headers = {"Authorization": f"Bearer {HF_TOKEN}"}
 
     try:
