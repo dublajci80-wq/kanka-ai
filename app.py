@@ -13,7 +13,7 @@ client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY"))
 def kanka_sohbet(mesaj, gecmis):
     try:
         response = client.models.generate_content(
-            model="gemini-2.5-flash",
+            model="gemini-3.5-flash-lite",
             contents=mesaj
         )
         return response.text
@@ -25,16 +25,16 @@ def gorsel_olustur(istek):
     if not istek:
         return None
     try:
-        # Türkçe isteği Gemini ile İngilizce prompta çevir
+        # Türkçe isteği Gemini 3.5 Flash-Lite ile İngilizce tarife çevir
         ceviri = client.models.generate_content(
-            model="gemini-2.5-flash",
-            contents=f"Translate and expand this image prompt into a short, detailed English image generation prompt. Return ONLY the English prompt, nothing else: {istek}"
+            model="gemini-3.5-flash-lite",
+            contents=f"Translate this image prompt into a short, detailed English image generation prompt. Return ONLY the English prompt: {istek}"
         )
         ingilizce_tarif = ceviri.text.strip()
         
-        # Pollinations.ai doğru resim üretim adresi
+        # Pollinations.ai tam görsel üretim adresi
         kodlanmis_tarif = urllib.parse.quote(ingilizce_tarif)
-        url = f"https://pollinations.ai{kodlanmis_tarif}?width=1024&height=1024&nologo=true"
+        url = "https://pollinations.ai" + kodlanmis_tarif + "?width=1024&height=1024&nologo=true"
         
         yanit = requests.get(url, timeout=60)
         if yanit.status_code == 200:
