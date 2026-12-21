@@ -1,10 +1,8 @@
 import os
-import io
-import requests
-from PIL import Image
 import gradio as gr
 from google import genai
 from google.genai import types
+from huggingface_hub import InferenceClient
 
 client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY"))
 HF_TOKEN = os.environ.get("HF_TOKEN")
@@ -59,19 +57,15 @@ def gorsel_ciz(istek):
     except Exception:
         ingilizce_istek = istek
 
-    host = "https://" + "router." + "huggingface.co"
-    API_URL = f"{host}/fal-ai/models/black-forest-labs/FLUX.1-schnell"
-    headers = {"Authorization": f"Bearer {HF_TOKEN}"}
-
     try:
-        yanit = requests.post(API_URL, headers=headers, json={"inputs": ingilizce_istek}, timeout=45)
-        if yanit.status_code != 200:
-            raise gr.Error(f"Hugging Face Hatası ({yanit.status_code}): {yanit.text}")
-        return Image.open(io.BytesIO(yanit.content))
-    except gr.Error:
-        raise
+        hf_client = InferenceClient(provider="auto", api_key=HF_TOKEN)
+        resim = hf_client.text_to_image(
+            prompt=ingilizce_istek,
+            model="black-forest-labs/FLUX.1-schnell"
+        )
+        return resim
     except Exception as hata:
-        raise gr.Error(f"Bağlantı hatası: {hata}")
+        raise gr.Error(f"Görsel oluşturulamadı: {hata}")
 
 with gr.Blocks(title="🤖 Kanka AI") as arayuz:
     gr.Markdown("# 🤖 Kanka AI - Her Şeyi Bilen Asistan\nAklına gelen her şeyi sor veya hayalindeki görseli saniyeler içinde çizdir!")
