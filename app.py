@@ -1,52 +1,59 @@
 import os
+from io import BytesIO
+from PIL import Image
 import gradio as gr
 from google import genai
-from google.genai import types
+from google.genai.types import GenerateContentConfig
 
+# API İstemcisi (Render'daki GEMINI_API_KEY değişkenini otomatik okur)
 client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY"))
 
-sistem_talimati = (
-    "Sen her konuda bilgili, meraklı, samimi ve eğlenceli bir kanka asistansın. "
-    "Kullanıcı ne sorarsa sorsun asla 'bilmiyorum' veya 'cevap veremem' deme. "
-    "Her soruya mutlaka net, yaratıcı ve doyurucu bir cevap ver."
-)
+# 1. SEKME: Mevcut Sohbet Fonksiyonun
+def kanka_sohbet(mesaj, gecmis):
+    # Buraya kendi mevcut sohbet kodunu koyabilirsin
+    response = client.models.generate_content(
+        model="gemini-2.5-flash",
+        contents=mesaj
+    )
+    return response.text
 
-def cevap_ver(mesaj, gecmis):
-    try:
-        icerik = []
-        for og in gecmis:
-            if isinstance(og, dict):
-                rol = "user" if og.get("role") == "user" else "model"
-                metin = og.get("content", "")
-                if metin:
-                    icerik.append(types.Content(role=rol, parts=[types.Part.from_text(text=str(metin))]))
-            elif isinstance(og, (list, tuple)) and len(og) == 2:
-                kullanici_msj, bot_msj = og
-                if kullanici_msj:
-                    icerik.append(types.Content(role="user", parts=[types.Part.from_text(text=str(kullanici_msj))]))
-                if bot_msj:
-                    icerik.append(types.Content(role="model", parts=[types.Part.from_text(text=str(bot_msj))]))
-                    
-        icerik.append(types.Content(role="user", parts=[types.Part.from_text(text=mesaj)]))
+# 2. SEKME: Yeni Görsel Oluşturma Fonksiyonu
+def gorsel_olustur(istek):
+    if not istek:
+        return None
+    
+    # Gemini Nano Banana modeli ile görsel üretimi
+    response = client.models.generate_content(
+        model="gemini-nano-banana-3",
+        contents=istek,
+        config=GenerateContentConfig(response_modalities=["IMAGE"])
+    )
+    
+    # Gelen görsel verisini Python Image nesnesine çevirme
+    for part in response.candidates[0].content.parts:
+        if part.inline_data:
+            return Image.open(BytesIO(part.inline_data.data))
+    return None
 
-        cevap = client.models.generate_content(
-            model="gemini-3.5-flash-lite",
-            contents=icerik,
-            config=types.GenerateContentConfig(
-                system_instruction=sistem_talimati
-            )
-        )
-        return cevap.text
-    except Exception as hata:
-        return f"Bir hata oluştu kanka: {hata}"
-
-arayuz = gr.ChatInterface(
-    fn=cevap_ver,
+# Arayüzleri Oluşturma
+sohbet_arayuzu = gr.ChatInterface(
+    fn=kanka_sohbet,
     title="🤖 Kanka AI - Her Şeyi Bilen Asistan",
-    description="Aklına gelen her şeyi sor, anında cevaplayayım!",
+    description="Aklına gelen her şeyi sor, anında cevaplayayım!"
 )
 
-arayuz.launch(
-    server_name="0.0.0.0",
-    server_port=int(os.environ.get("PORT", 7860))
+gorsel_arayuzu = gr.Interface(
+    fn=gorsel_olustur,
+    inputs=gr.Textbox(label="Ne çizmemi istersin?", placeholder="Örn: Uzayda kaykay yapan kedi, dijital sanat..."),
+    outputs=gr.Image(label="Oluşturulan Görsel"),
+    title="🎨 Kanka AI - Görsel Stüdyosu",
+    description="Hayalindeki görseli tarif et, senin için çizeyim!"
 )
+
+# İki ekranı tek sitede sekmeler halinde birleştirme
+demo = gr.TabbedInterface(
+    interface_list=[sohbet_arayuzu, gorsel_arayuzu],
+    tab_names=["💬 Sohbet Et", "🎨 Görsel Oluştur"]
+)
+
+demo.launch(server_name="0.0.0.0", server_port=10000)
