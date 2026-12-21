@@ -59,7 +59,9 @@ def gorsel_ciz(istek):
     except Exception:
         ingilizce_istek = istek
 
-    API_URL = "https://huggingface.co"
+    base = "https://huggingface.co"
+    model_id = "black-forest-labs/FLUX.1-schnell"
+    API_URL = base + model_id
     headers = {"Authorization": f"Bearer {HF_TOKEN}"}
 
     try:
