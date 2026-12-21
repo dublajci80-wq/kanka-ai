@@ -1,5 +1,2 @@
 google-genai
 gradio
-gradio
-google-genai
-pillow
