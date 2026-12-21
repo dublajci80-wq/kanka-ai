@@ -2,10 +2,8 @@ import os
 import gradio as gr
 from google import genai
 from google.genai import types
-from huggingface_hub import InferenceClient
 
 client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY"))
-HF_TOKEN = os.environ.get("HF_TOKEN")
 
 sistem_talimati = (
     "Sen her konuda bilgili, meraklı, samimi ve eğlenceli bir kanka asistansın. "
@@ -32,7 +30,7 @@ def cevap_ver(mesaj, gecmis):
         icerik.append(types.Content(role="user", parts=[types.Part.from_text(text=mesaj)]))
 
         cevap = client.models.generate_content(
-            model="gemini-3.5-flash-lite",
+            model="gemini-2.5-flash",
             contents=icerik,
             config=types.GenerateContentConfig(
                 system_instruction=sistem_talimati
@@ -42,49 +40,11 @@ def cevap_ver(mesaj, gecmis):
     except Exception as hata:
         return f"Bir hata oluştu kanka: {hata}"
 
-def gorsel_ciz(istek):
-    if not istek or not istek.strip():
-        raise gr.Error("Kanka önce ne çizmemi istediğini yazmalısın!")
-    if not HF_TOKEN:
-        raise gr.Error("Render Environment kısmına HF_TOKEN eklemeyi unutmuşsun kanka!")
-    
-    try:
-        ceviri = client.models.generate_content(
-            model="gemini-3.5-flash-lite",
-            contents=f"Translate this to a short, clear English image prompt. Return ONLY the prompt: {istek}"
-        )
-        ingilizce_istek = ceviri.text.strip()
-    except Exception:
-        ingilizce_istek = istek
-
-    try:
-        hf_client = InferenceClient(provider="auto", api_key=HF_TOKEN)
-        resim = hf_client.text_to_image(
-            prompt=ingilizce_istek,
-            model="black-forest-labs/FLUX.1-schnell"
-        )
-        return resim
-    except Exception as hata:
-        raise gr.Error(f"Görsel oluşturulamadı: {hata}")
-
-with gr.Blocks(title="🤖 Kanka AI") as arayuz:
-    gr.Markdown("# 🤖 Kanka AI - Her Şeyi Bilen Asistan\nAklına gelen her şeyi sor veya hayalindeki görseli saniyeler içinde çizdir!")
-    
-    with gr.Tab("💬 Sohbet Et"):
-        gr.ChatInterface(fn=cevap_ver)
-        
-    with gr.Tab("🎨 Görsel Çiz"):
-        with gr.Row():
-            with gr.Column():
-                cizim_kutusu = gr.Textbox(
-                    label="Ne çizmemi istersin kanka?",
-                    placeholder="Örn: Pencere kenarında güneşlenen tatlı bir kedi..."
-                )
-                ciz_butonu = gr.Button("✨ Hemen Çiz", variant="primary")
-            with gr.Column():
-                cizim_sonucu = gr.Image(label="Çizilen Görsel")
-                
-        ciz_butonu.click(fn=gorsel_ciz, inputs=cizim_kutusu, outputs=cizim_sonucu)
+arayuz = gr.ChatInterface(
+    fn=cevap_ver,
+    title="🤖 Kanka AI - Her Şeyi Bilen Asistan",
+    description="Aklına gelen her şeyi sor, anında cevaplayayım!",
+)
 
 arayuz.launch(
     server_name="0.0.0.0",
