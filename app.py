@@ -14,10 +14,19 @@ sistem_talimati = (
 def cevap_ver(mesaj, gecmis):
     try:
         icerik = []
-        for kullanici_msj, bot_msj in gecmis:
-            icerik.append(types.Content(role="user", parts=[types.Part.from_text(text=kullanici_msj)]))
-            if bot_msj:
-                icerik.append(types.Content(role="model", parts=[types.Part.from_text(text=bot_msj)]))
+        for og in gecmis:
+            if isinstance(og, dict):
+                rol = "user" if og.get("role") == "user" else "model"
+                metin = og.get("content", "")
+                if metin:
+                    icerik.append(types.Content(role=rol, parts=[types.Part.from_text(text=str(metin))]))
+            elif isinstance(og, (list, tuple)) and len(og) == 2:
+                kullanici_msj, bot_msj = og
+                if kullanici_msj:
+                    icerik.append(types.Content(role="user", parts=[types.Part.from_text(text=str(kullanici_msj))]))
+                if bot_msj:
+                    icerik.append(types.Content(role="model", parts=[types.Part.from_text(text=str(bot_msj))]))
+                    
         icerik.append(types.Content(role="user", parts=[types.Part.from_text(text=mesaj)]))
 
         cevap = client.models.generate_content(
