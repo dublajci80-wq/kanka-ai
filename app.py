@@ -32,9 +32,11 @@ def gorsel_olustur(istek):
         )
         ingilizce_tarif = ceviri.text.strip()
         
-        # Pollinations.ai tam görsel üretim adresi
+        # Pollinations.ai doğru URL yapısı (eğik çizgi korumalı)
         kodlanmis_tarif = urllib.parse.quote(ingilizce_tarif)
-        url = "https://pollinations.ai" + kodlanmis_tarif + "?width=1024&height=1024&nologo=true"
+        ana_adres = "https://pollinations.ai"
+        yol = "/prompt/" + kodlanmis_tarif
+        url = ana_adres + yol + "?width=1024&height=1024&nologo=true"
         
         yanit = requests.get(url, timeout=60)
         if yanit.status_code == 200:
