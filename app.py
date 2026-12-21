@@ -10,7 +10,7 @@ from google import genai
 # 1. Google İstemcisi (Sohbet ve çeviri için)
 client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY"))
 
-# 2. AI Horde Ayarı (Render Environment sekmesinden okur)
+# 2. AI Horde Ayarı (Render Environment sekmesinden HORDE_API_KEY okur)
 HORDE_API_KEY = os.environ.get("HORDE_API_KEY", "0000000000")
 
 def horde_url(yol_parcalari):
