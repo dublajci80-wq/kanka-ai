@@ -1,8 +1,5 @@
 import os
 import io
-import random
-import urllib.parse
-import requests
 from PIL import Image
 import gradio as gr
 from google import genai
@@ -51,23 +48,26 @@ def gorsel_ciz(istek):
     try:
         ceviri = client.models.generate_content(
             model="gemini-3.5-flash-lite",
-            contents=f"Translate this image prompt to detailed English for an AI image generator. Return ONLY the English prompt, nothing else: {istek}"
+            contents=f"Translate this to a short, clear English image prompt (max 25 words). Return ONLY the prompt: {istek}"
         )
         ingilizce_istek = ceviri.text.strip()
     except Exception:
         ingilizce_istek = istek
 
-    seed = random.randint(1, 999999)
-    temiz_istek = urllib.parse.quote(ingilizce_istek)
-    gorsel_url = f"https://image.pollinations.ai/prompt/{temiz_istek}?width=768&height=768&seed={seed}&nologo=true"
-    
     try:
-        yanit = requests.get(gorsel_url, timeout=45)
-        yanit.raise_for_status()
-        resim = Image.open(io.BytesIO(yanit.content))
-        return resim
+        sonuc = client.models.generate_images(
+            model="imagen-3.0-generate-002",
+            prompt=ingilizce_istek,
+            config=types.GenerateImagesConfig(
+                number_of_images=1,
+                output_mime_type="image/jpeg",
+                aspect_ratio="1:1"
+            )
+        )
+        for gorsel in sonuc.generated_images:
+            return Image.open(io.BytesIO(gorsel.image.image_bytes))
     except Exception as hata:
-        raise gr.Error(f"Görsel oluşturulurken sunucu hatası oldu: {hata}")
+        raise gr.Error(f"Görsel oluşturulamadı: {hata}")
 
 with gr.Blocks(title="🤖 Kanka AI") as arayuz:
     gr.Markdown("# 🤖 Kanka AI - Her Şeyi Bilen Asistan\nAklına gelen her şeyi sor veya hayalindeki görseli saniyeler içinde çizdir!")
@@ -80,7 +80,7 @@ with gr.Blocks(title="🤖 Kanka AI") as arayuz:
             with gr.Column():
                 cizim_kutusu = gr.Textbox(
                     label="Ne çizmemi istersin kanka?",
-                    placeholder="Örn: Uzayda kaykay yapan gözlüklü bir kedi, cyberpunk tarzı..."
+                    placeholder="Örn: Pencere kenarında güneşlenen tatlı bir kedi..."
                 )
                 ciz_butonu = gr.Button("✨ Hemen Çiz", variant="primary")
             with gr.Column():
