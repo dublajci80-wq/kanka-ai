@@ -1,11 +1,13 @@
 import os
 import io
+import requests
 from PIL import Image
 import gradio as gr
 from google import genai
 from google.genai import types
 
 client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY"))
+HF_TOKEN = os.environ.get("HF_TOKEN")
 
 sistem_talimati = (
     "Sen her konuda bilgili, meraklı, samimi ve eğlenceli bir kanka asistansın. "
@@ -45,29 +47,30 @@ def cevap_ver(mesaj, gecmis):
 def gorsel_ciz(istek):
     if not istek or not istek.strip():
         raise gr.Error("Kanka önce ne çizmemi istediğini yazmalısın!")
+    if not HF_TOKEN:
+        raise gr.Error("Render Environment kısmına HF_TOKEN eklemeyi unutmuşsun kanka!")
+    
     try:
         ceviri = client.models.generate_content(
             model="gemini-3.5-flash-lite",
-            contents=f"Translate this to a short, clear English image prompt (max 25 words). Return ONLY the prompt: {istek}"
+            contents=f"Translate this to a short, clear English image prompt. Return ONLY the prompt: {istek}"
         )
         ingilizce_istek = ceviri.text.strip()
     except Exception:
         ingilizce_istek = istek
 
+    API_URL = "https://huggingface.co"
+    headers = {"Authorization": f"Bearer {HF_TOKEN}"}
+
     try:
-        sonuc = client.models.generate_images(
-            model="imagen-3.0-generate-002",
-            prompt=ingilizce_istek,
-            config=types.GenerateImagesConfig(
-                number_of_images=1,
-                output_mime_type="image/jpeg",
-                aspect_ratio="1:1"
-            )
-        )
-        for gorsel in sonuc.generated_images:
-            return Image.open(io.BytesIO(gorsel.image.image_bytes))
+        yanit = requests.post(API_URL, headers=headers, json={"inputs": ingilizce_istek}, timeout=45)
+        if yanit.status_code != 200:
+            raise gr.Error(f"Hugging Face Hatası ({yanit.status_code}): {yanit.text}")
+        return Image.open(io.BytesIO(yanit.content))
+    except gr.Error:
+        raise
     except Exception as hata:
-        raise gr.Error(f"Görsel oluşturulamadı: {hata}")
+        raise gr.Error(f"Bağlantı hatası: {hata}")
 
 with gr.Blocks(title="🤖 Kanka AI") as arayuz:
     gr.Markdown("# 🤖 Kanka AI - Her Şeyi Bilen Asistan\nAklına gelen her şeyi sor veya hayalindeki görseli saniyeler içinde çizdir!")
