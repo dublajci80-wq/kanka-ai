@@ -5,7 +5,6 @@ import gradio as gr
 from google import genai
 from google.genai import types
 
-# Render Environment Variables kısmında GEMINI_API_KEY tanımlı olmalıdır
 client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY"))
 
 sistem_talimati = (
@@ -47,14 +46,12 @@ def gorsel_ciz(istek):
     if not istek or not istek.strip():
         return None
     try:
-        # Daha kaliteli çizim için isteği Gemini ile İngilizce prompta çeviriyoruz
         ceviri = client.models.generate_content(
             model="gemini-3.5-flash-lite",
             contents=f"Translate this image prompt to detailed English for an AI image generator. Return ONLY the English prompt, nothing else: {istek}"
         )
         ingilizce_istek = ceviri.text.strip()
     except Exception:
-        # Çeviri başarısız olursa kullanıcının yazdığını doğrudan kullan
         ingilizce_istek = istek
 
     seed = random.randint(1, 999999)
@@ -77,7 +74,7 @@ with gr.Blocks(title="🤖 Kanka AI") as arayuz:
                 )
                 ciz_butonu = gr.Button("✨ Hemen Çiz", variant="primary")
             with gr.Column():
-                cizim_sonucu = gr.Image(label="Çizilen Görsel", type="filepath")
+                cizim_sonucu = gr.Image(label="Çizilen Görsel")
                 
         ciz_butonu.click(fn=gorsel_ciz, inputs=cizim_kutusu, outputs=cizim_sonucu)
 
