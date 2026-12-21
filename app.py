@@ -1,6 +1,9 @@
 import os
+import io
 import random
 import urllib.parse
+import requests
+from PIL import Image
 import gradio as gr
 from google import genai
 from google.genai import types
@@ -44,7 +47,7 @@ def cevap_ver(mesaj, gecmis):
 
 def gorsel_ciz(istek):
     if not istek or not istek.strip():
-        return None
+        raise gr.Error("Kanka önce ne çizmemi istediğini yazmalısın!")
     try:
         ceviri = client.models.generate_content(
             model="gemini-3.5-flash-lite",
@@ -56,8 +59,15 @@ def gorsel_ciz(istek):
 
     seed = random.randint(1, 999999)
     temiz_istek = urllib.parse.quote(ingilizce_istek)
-    gorsel_url = f"https://pollinations.ai{temiz_istek}?width=768&height=768&seed={seed}&nologo=true"
-    return gorsel_url
+    gorsel_url = f"https://image.pollinations.ai/prompt/{temiz_istek}?width=768&height=768&seed={seed}&nologo=true"
+    
+    try:
+        yanit = requests.get(gorsel_url, timeout=45)
+        yanit.raise_for_status()
+        resim = Image.open(io.BytesIO(yanit.content))
+        return resim
+    except Exception as hata:
+        raise gr.Error(f"Görsel oluşturulurken sunucu hatası oldu: {hata}")
 
 with gr.Blocks(title="🤖 Kanka AI") as arayuz:
     gr.Markdown("# 🤖 Kanka AI - Her Şeyi Bilen Asistan\nAklına gelen her şeyi sor veya hayalindeki görseli saniyeler içinde çizdir!")
