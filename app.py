@@ -1,90 +1,87 @@
 import os
-import time
+import random
 import urllib.parse
-from io import BytesIO
-import requests
-from PIL import Image
 import gradio as gr
 from google import genai
+from google.genai import types
 
+# Render Environment Variables kısmında GEMINI_API_KEY tanımlı olmalıdır
 client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY"))
-HORDE_API_KEY = "0000000000"
 
-def horde_api(yol_listesi):
-    yol = chr(47) + chr(47).join(yol_listesi)
-    return urllib.parse.urlunparse(("https", "aihorde.net", yol, "", "", ""))
+sistem_talimati = (
+    "Sen her konuda bilgili, meraklı, samimi ve eğlenceli bir kanka asistansın. "
+    "Kullanıcı ne sorarsa sorsun asla 'bilmiyorum' veya 'cevap veremem' deme. "
+    "Her soruya mutlaka net, yaratıcı ve doyurucu bir cevap ver."
+)
 
-def kanka_sohbet(mesaj, gecmis):
+def cevap_ver(mesaj, gecmis):
     try:
-        response = client.models.generate_content(
-            model="gemini-3.5-flash-lite",
-            contents=mesaj
-        )
-        return response.text
-    except Exception as e:
-        return f"Bir hata oluştu kanka: {str(e)}"
+        icerik = []
+        for og in gecmis:
+            if isinstance(og, dict):
+                rol = "user" if og.get("role") == "user" else "model"
+                metin = og.get("content", "")
+                if metin:
+                    icerik.append(types.Content(role=rol, parts=[types.Part.from_text(text=str(metin))]))
+            elif isinstance(og, (list, tuple)) and len(og) == 2:
+                kullanici_msj, bot_msj = og
+                if kullanici_msj:
+                    icerik.append(types.Content(role="user", parts=[types.Part.from_text(text=str(kullanici_msj))]))
+                if bot_msj:
+                    icerik.append(types.Content(role="model", parts=[types.Part.from_text(text=str(bot_msj))]))
+                    
+        icerik.append(types.Content(role="user", parts=[types.Part.from_text(text=mesaj)]))
 
-def gorsel_olustur(istek):
-    if not istek:
+        cevap = client.models.generate_content(
+            model="gemini-3.5-flash-lite",
+            contents=icerik,
+            config=types.GenerateContentConfig(
+                system_instruction=sistem_talimati
+            )
+        )
+        return cevap.text
+    except Exception as hata:
+        return f"Bir hata oluştu kanka: {hata}"
+
+def gorsel_ciz(istek):
+    if not istek or not istek.strip():
         return None
     try:
+        # Daha kaliteli çizim için isteği Gemini ile İngilizce prompta çeviriyoruz
         ceviri = client.models.generate_content(
             model="gemini-3.5-flash-lite",
-            contents=f"Translate this image prompt into a concise English image generation prompt (max 15 words). Return ONLY the English prompt: {istek}"
+            contents=f"Translate this image prompt to detailed English for an AI image generator. Return ONLY the English prompt, nothing else: {istek}"
         )
-        ingilizce_tarif = ceviri.text.strip()
+        ingilizce_istek = ceviri.text.strip()
+    except Exception:
+        # Çeviri başarısız olursa kullanıcının yazdığını doğrudan kullan
+        ingilizce_istek = istek
+
+    seed = random.randint(1, 999999)
+    temiz_istek = urllib.parse.quote(ingilizce_istek)
+    gorsel_url = f"https://pollinations.ai{temiz_istek}?width=768&height=768&seed={seed}&nologo=true"
+    return gorsel_url
+
+with gr.Blocks(title="🤖 Kanka AI") as arayuz:
+    gr.Markdown("# 🤖 Kanka AI - Her Şeyi Bilen Asistan\nAklına gelen her şeyi sor veya hayalindeki görseli saniyeler içinde çizdir!")
+    
+    with gr.Tab("💬 Sohbet Et"):
+        gr.ChatInterface(fn=cevap_ver)
         
-        headers = {
-            "apikey": HORDE_API_KEY,
-            "Content-Type": "application/json",
-            "Client-Agent": "unknown:0:unknown"
-        }
-        veri = {
-            "prompt": ingilizce_tarif,
-            "params": {
-                "width": 512,
-                "height": 512,
-                "steps": 20,
-                "n": 1
-            }
-        }
-        
-        baslat = requests.post(horde_api(["api", "v2", "generate", "async"]), headers=headers, json=veri, timeout=30)
-        if baslat.status_code != 202:
-            raise gr.Error(f"Kuyruk hatası ({baslat.status_code}): {baslat.text}")
-            
-        islem_id = baslat.json()["id"]
-        durum_url = horde_api(["api", "v2", "generate", "status", islem_id])
-        
-        for _ in range(30):
-            time.sleep(3)
-            durum = requests.get(durum_url, headers=headers, timeout=20).json()
-            if durum.get("done"):
-                resim_url = durum["generations"][0]["img"]
-                return Image.open(BytesIO(requests.get(resim_url, timeout=30).content))
+    with gr.Tab("🎨 Görsel Çiz"):
+        with gr.Row():
+            with gr.Column():
+                cizim_kutusu = gr.Textbox(
+                    label="Ne çizmemi istersin kanka?",
+                    placeholder="Örn: Uzayda kaykay yapan gözlüklü bir kedi, cyberpunk tarzı..."
+                )
+                ciz_butonu = gr.Button("✨ Hemen Çiz", variant="primary")
+            with gr.Column():
+                cizim_sonucu = gr.Image(label="Çizilen Görsel", type="filepath")
                 
-        raise gr.Error("Sıra çok yoğun kanka, 10 saniye sonra tekrar bas.")
-        
-    except Exception as e:
-        raise gr.Error(f"Görsel oluşturulamadı: {str(e)}")
+        ciz_butonu.click(fn=gorsel_ciz, inputs=cizim_kutusu, outputs=cizim_sonucu)
 
-sohbet_arayuzu = gr.ChatInterface(
-    fn=kanka_sohbet,
-    title="🤖 Kanka AI - Her Şeyi Bilen Asistan",
-    description="Aklına gelen her şeyi sor, anında cevaplayayım!"
+arayuz.launch(
+    server_name="0.0.0.0",
+    server_port=int(os.environ.get("PORT", 7860))
 )
-
-gorsel_arayuzu = gr.Interface(
-    fn=gorsel_olustur,
-    inputs=gr.Textbox(label="Ne çizmemi istersin?", placeholder="Örn: Uzayda kaykay yapan kedi..."),
-    outputs=gr.Image(label="Oluşturulan Görsel"),
-    title="🎨 Kanka AI - Sınırsız Görsel Stüdyosu",
-    description="Hayalindeki görseli Türkçe tarif et, ücretsiz ve sınırsız çizeyim! (Çizim 20-40 sn sürebilir)"
-)
-
-demo = gr.TabbedInterface(
-    interface_list=[sohbet_arayuzu, gorsel_arayuzu],
-    tab_names=["💬 Sohbet Et", "🎨 Görsel Oluştur"]
-)
-
-demo.launch(server_name="0.0.0.0", server_port=10000)
