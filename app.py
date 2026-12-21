@@ -6,7 +6,7 @@ from PIL import Image
 import gradio as gr
 from google import genai
 
-# API İstemcisi (Render'daki GEMINI_API_KEY değişkenini otomatik okur)
+# API İstemcisi
 client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY"))
 
 # 1. SEKME: Sohbet Fonksiyonu
@@ -25,22 +25,22 @@ def gorsel_olustur(istek):
     if not istek:
         return None
     try:
-        # 1. Aşama: Türkçe isteği Gemini ile daha kaliteli çizim için İngilizce detaya çevir
+        # Türkçe isteği Gemini ile İngilizce prompta çevir
         ceviri = client.models.generate_content(
             model="gemini-2.5-flash",
             contents=f"Translate and expand this image prompt into a short, detailed English image generation prompt. Return ONLY the English prompt, nothing else: {istek}"
         )
         ingilizce_tarif = ceviri.text.strip()
         
-        # 2. Aşama: Ücretsiz Pollinations.ai üzerinden görseli oluştur
+        # Pollinations.ai doğru resim üretim adresi
         kodlanmis_tarif = urllib.parse.quote(ingilizce_tarif)
         url = f"https://pollinations.ai{kodlanmis_tarif}?width=1024&height=1024&nologo=true"
         
-        yanit = requests.get(url, timeout=45)
+        yanit = requests.get(url, timeout=60)
         if yanit.status_code == 200:
             return Image.open(BytesIO(yanit.content))
         else:
-            raise gr.Error("Görsel sunucusuna şu an ulaşılamıyor, tekrar dene.")
+            raise gr.Error(f"Görsel sunucusu yanıt vermedi (Kod: {yanit.status_code}).")
             
     except Exception as e:
         raise gr.Error(f"Görsel oluşturulamadı: {str(e)}")
