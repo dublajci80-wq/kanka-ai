@@ -7,13 +7,17 @@ from PIL import Image
 import gradio as gr
 from google import genai
 
+# Google İstemcisi (Sohbet ve Türkçe-İngilizce çeviri için)
 client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY"))
-HORDE_API_KEY = os.environ.get("HORDE_API_KEY", "0000000000")
+
+# Kredi/puan hatası (402) vermeyen sınırsız anonim AI Horde anahtarı
+HORDE_API_KEY = "0000000000"
 
 def horde_api(yol_listesi):
     yol = chr(47) + chr(47).join(yol_listesi)
     return urllib.parse.urlunparse(("https", "aihorde.net", yol, "", "", ""))
 
+# 1. SEKME: Sohbet Fonksiyonu
 def kanka_sohbet(mesaj, gecmis):
     try:
         response = client.models.generate_content(
@@ -24,6 +28,7 @@ def kanka_sohbet(mesaj, gecmis):
     except Exception as e:
         return f"Bir hata oluştu kanka: {str(e)}"
 
+# 2. SEKME: Sınırsız Ücretsiz Görsel Oluşturma
 def gorsel_olustur(istek):
     if not istek:
         return None
@@ -39,7 +44,6 @@ def gorsel_olustur(istek):
             "Content-Type": "application/json",
             "Client-Agent": "unknown:0:unknown"
         }
-        # Model kısıtlamasını kaldırdık; o an boşta olan en hızlı ücretsiz sunucu direkt çizer
         veri = {
             "prompt": ingilizce_tarif,
             "params": {
@@ -57,6 +61,7 @@ def gorsel_olustur(istek):
         islem_id = baslat.json()["id"]
         durum_url = horde_api(["api", "v2", "generate", "status", islem_id])
         
+        # Maksimum 90 saniye boyunca görselin çizilmesini bekler
         for _ in range(30):
             time.sleep(3)
             durum = requests.get(durum_url, headers=headers, timeout=20).json()
@@ -69,6 +74,7 @@ def gorsel_olustur(istek):
     except Exception as e:
         raise gr.Error(f"Görsel oluşturulamadı: {str(e)}")
 
+# Arayüzler
 sohbet_arayuzu = gr.ChatInterface(
     fn=kanka_sohbet,
     title="🤖 Kanka AI - Her Şeyi Bilen Asistan",
@@ -79,8 +85,8 @@ gorsel_arayuzu = gr.Interface(
     fn=gorsel_olustur,
     inputs=gr.Textbox(label="Ne çizmemi istersin?", placeholder="Örn: Uzayda kaykay yapan kedi..."),
     outputs=gr.Image(label="Oluşturulan Görsel"),
-    title="🎨 Kanka AI - Ücretsiz Görsel Stüdyosu",
-    description="Hayalindeki görseli Türkçe tarif et, ücretsiz ve sınırsız çizeyim!"
+    title="🎨 Kanka AI - Sınırsız Görsel Stüdyosu",
+    description="Hayalindeki görseli Türkçe tarif et, ücretsiz ve sınırsız çizeyim! (Çizim 20-40 sn sürebilir)"
 )
 
 demo = gr.TabbedInterface(
