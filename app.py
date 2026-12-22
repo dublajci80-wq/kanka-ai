@@ -32,7 +32,7 @@ def cevap_ver(mesaj, gecmis):
                     
         mesajlar.append({"role": "user", "content": mesaj})
 
-        url = "https://" + "https://groq.com" + "/openai/v1/chat/completions"
+        url = "https://groq.com"
         headers = {
             "Authorization": f"Bearer {GROQ_API_KEY}",
             "Content-Type": "application/json"
