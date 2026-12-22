@@ -40,7 +40,7 @@ def cevap_ver(mesaj, gecmis):
             "Content-Type": "application/json"
         }
         veri = {
-            "model": "llama-3.3-70b-versatile",
+            "model": "openai/gpt-oss-120b",
             "messages": mesajlar,
             "temperature": 0.7
         }
