@@ -1,42 +1,54 @@
 import os
+import requests
 import gradio as gr
-from google import genai
-from google.genai import types
 
-client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY"))
+GROQ_API_KEY = os.environ.get("GROQ_API_KEY")
 
 sistem_talimati = (
     "Sen her konuda bilgili, meraklı, samimi ve eğlenceli bir kanka asistansın. "
     "Kullanıcı ne sorarsa sorsun asla 'bilmiyorum' veya 'cevap veremem' deme. "
-    "Her soruya mutlaka net, yaratıcı ve doyurucu bir cevap ver."
+    "Her soruya mutlaka net, yaratıcı, Türkçe ve doyurucu bir cevap ver."
 )
 
 def cevap_ver(mesaj, gecmis):
+    if not GROQ_API_KEY:
+        return "Hata: Render Environment kısmına GROQ_API_KEY eklemeyi unutmuşsun kanka!"
+    
     try:
-        icerik = []
+        mesajlar = [{"role": "system", "content": sistem_talimati}]
+        
         for og in gecmis:
             if isinstance(og, dict):
-                rol = "user" if og.get("role") == "user" else "model"
+                rol = og.get("role", "user")
                 metin = og.get("content", "")
                 if metin:
-                    icerik.append(types.Content(role=rol, parts=[types.Part.from_text(text=str(metin))]))
+                    mesajlar.append({"role": rol, "content": str(metin)})
             elif isinstance(og, (list, tuple)) and len(og) == 2:
                 kullanici_msj, bot_msj = og
                 if kullanici_msj:
-                    icerik.append(types.Content(role="user", parts=[types.Part.from_text(text=str(kullanici_msj))]))
+                    mesajlar.append({"role": "user", "content": str(kullanici_msj)})
                 if bot_msj:
-                    icerik.append(types.Content(role="model", parts=[types.Part.from_text(text=str(bot_msj))]))
+                    mesajlar.append({"role": "assistant", "content": str(bot_msj)})
                     
-        icerik.append(types.Content(role="user", parts=[types.Part.from_text(text=mesaj)]))
+        mesajlar.append({"role": "user", "content": mesaj})
 
-        cevap = client.models.generate_content(
-            model="gemini-2.5-flash",
-            contents=icerik,
-            config=types.GenerateContentConfig(
-                system_instruction=sistem_talimati
-            )
-        )
-        return cevap.text
+        url = "https://" + "https://groq.com" + "/openai/v1/chat/completions"
+        headers = {
+            "Authorization": f"Bearer {GROQ_API_KEY}",
+            "Content-Type": "application/json"
+        }
+        veri = {
+            "model": "llama-3.3-70b-versatile",
+            "messages": mesajlar,
+            "temperature": 0.7
+        }
+
+        yanit = requests.post(url, headers=headers, json=veri, timeout=30)
+        if yanit.status_code != 200:
+            return f"Groq API Hatası ({yanit.status_code}): {yanit.text}"
+            
+        sonuc = yanit.json()
+        return sonuc["choices"][0]["message"]["content"]
     except Exception as hata:
         return f"Bir hata oluştu kanka: {hata}"
 
